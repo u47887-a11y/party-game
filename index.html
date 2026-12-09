@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>尾牙躲貓貓</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0,#a3161f,#4a0a10 70%);color:#fff6e0;font-family:"Microsoft JhengHei","PingFang TC",sans-serif;padding:14px 14px 40px}
+h1{font-size:22px;margin:4px 0 10px;color:#ffd36b}h2{font-size:20px;margin:6px 0}p{font-size:17px;line-height:1.6}
+button{width:100%;font:inherit;font-size:19px;padding:14px;margin:6px 0;border-radius:14px;border:3px solid #ffd36b;background:#7a1820;color:#fff6e0;text-align:left}
+button.on{background:#ffb400;color:#3b0a0f;font-weight:bold}button:disabled{opacity:.4}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grid button{text-align:center;padding:10px 6px;font-size:16px}
+.me{display:flex;justify-content:space-between;align-items:center;font-size:15px;color:#ffe3a1}.me a{color:#ffd36b}
+.big{font-size:80px;text-align:center;margin:20px 0}.toast{position:fixed;left:14px;right:14px;top:30%;background:#fff6e0;color:#b00;border:5px solid #e10600;border-radius:16px;padding:18px;font-size:22px;font-weight:bold;text-align:center;display:none}
+small{display:block;font-size:13px;font-weight:normal}
+</style></head><body>
+<h1>🕵️ 偷懶躲貓貓</h1><div id="app">連線中…</div><div class="toast" id="toast"></div>
+<script>const FIREBASE_CFG={
+  apiKey:"AIzaSyDp4_4dib1ZHSR25mX23fsCEGqEGQpVPTk",
+  authDomain:"realtime-database-b743f.firebaseapp.com",
+  databaseURL:"https://realtime-database-b743f-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId:"realtime-database-b743f",
+  appId:"1:574397109170:web:2af71439bb3558d8914aab"
+};
+const K=n=>String(n).replace(/[.$#\[\]\/]/g,'_');
+window.DBP=(async()=>{
+  const mockOnly=/[?&]mock/.test(location.search);
+  if(FIREBASE_CFG.databaseURL&&!mockOnly){
+    const A=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
+    const D=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js');
+    const db=D.getDatabase(A.initializeApp(FIREBASE_CFG));
+    return {mock:false,set:(p,v)=>D.set(D.ref(db,p),v),remove:p=>D.remove(D.ref(db,p)),watch:(p,cb)=>D.onValue(D.ref(db,p),s=>cb(s.val()))};
+  }
+  const key='mockdb',ws=[];
+  const get=()=>{try{return JSON.parse(localStorage.getItem(key))||{}}catch(e){return{}}};
+  const ks=p=>p.split('/').filter(Boolean);
+  const read=(o,p)=>ks(p).reduce((a,k)=>a==null?undefined:a[k],o);
+  const fire=()=>{const o=get();ws.forEach(w=>{const v=read(o,w.p),j=JSON.stringify(v??null);if(j!==w.j){w.j=j;w.cb(v??null)}})};
+  addEventListener('storage',e=>{if(e.key===key)fire()});
+  const set=(p,v)=>{const o=get(),a=ks(p);let x=o;a.slice(0,-1).forEach(k=>x=x[k]??={});
+    if(v===null||v===undefined)delete x[a.at(-1)];else x[a.at(-1)]=JSON.parse(JSON.stringify(v));
+    localStorage.setItem(key,JSON.stringify(o));fire();return Promise.resolve()};
+  return {mock:true,set,remove:p=>set(p,null),watch(p,cb){const w={p,cb,j:undefined};ws.push(w);setTimeout(()=>{if(ws.includes(w)){const v=read(get(),p);w.j=JSON.stringify(v??null);cb(v??null)}});return()=>{const i=ws.indexOf(w);if(i>=0)ws.splice(i,1)}}};
+})();
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MK='party_me'+(new URLSearchParams(location.search).get('id')||'');
+let db,S=null,me=null,mine=null,voted=null,unsub=[],wkey='';
+try{me=JSON.parse(localStorage.getItem(MK))}catch(e){}
+DBP.then(d=>{db=d;d.watch('party/state',s=>{S=s;rewatch();render()});setInterval(ping,20000);ping()}).catch(e=>$('app').textContent='連線失敗:'+e.message);
+const ping=()=>me&&db&&db.set('party/online/'+K(me.name),Date.now());
+function rewatch(){
+  if(!S||!me)return;const k=me.name+S.seq+S.hseq;if(k===wkey)return;wkey=k;unsub.forEach(f=>f());unsub=[];mine=voted=null;
+  unsub.push(db.watch(`party/picks/${S.seq}/${K(me.name)}`,v=>{mine=v;render()}));
+  unsub.push(db.watch(`party/votes/${S.hseq}/${K(me.name)}`,v=>{voted=v;render()}));
+  unsub.push(db.watch(`party/rej/${S.seq}/${K(me.name)}`,v=>{if(v!==null){toast('這裡人太多了,擠不下了!');db.remove(`party/rej/${S.seq}/${K(me.name)}`)}}));
+}
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';navigator.vibrate?.(200);setTimeout(()=>t.style.display='none',1800)}
+function choose(name,team){me={name,team};localStorage.setItem(MK,JSON.stringify(me));wkey='';ping();rewatch();render()}
+function render(){
+  const a=$('app');
+  if(!S){a.innerHTML='<p>等待主持人開啟遊戲…</p>';return}
+  const names=S.names||['紅隊','白隊'],roster=S.roster||[];
+  if(!me||!(roster[me.team]||[]).includes(me.name)){
+    a.innerHTML='<h2>請點選你的名字</h2>'+[0,1].map(t=>`<h2>${esc(names[t])}</h2><div class="grid">${(roster[t]||[]).map(n=>`<button data-n="${esc(n)}" data-t="${t}">${esc(n)}</button>`).join('')}</div>`).join('');return}
+  let h=`<div class="me"><span>${esc(me.name)}(${esc(names[me.team])})</span><a href="#" id="chg">不是我?換人</a></div>`;
+  const hide=(S.hideTeams||[]).includes(me.team),sp=S.spots||[],t=me.team;
+  if(S.phase==='pick'&&hide){
+    h+=`<h2>第 ${S.step} 回合:${esc(S.title)}</h2><p>選一個躲藏地點(鎖定前都可以改)</p>`+sp.map(s=>{
+      const n=(S.counts?.[t]?.[s])||0,full=n>=S.cap[t]&&mine!==s;
+      return `<button data-s="${s}" class="${mine===s?'on':''}" ${full?'disabled':''}>${S.icons[s]} ${esc(S.spotNames[s])}<small>${n} / ${S.cap[t]} 人${full?'・額滿':''}${mine===s?'・你選了這裡':''}</small></button>`}).join('');
+  }else if(S.phase==='pick')h+=`<div class="big">🙈</div><h2>${esc(names[(S.hideTeams||[0])[0]])}正在躲藏</h2><p>請別偷看對方的手機!</p>`;
+  else if(S.phase==='hunt'){
+    const canVote=(S.mode==='vote'&&S.huntTeam===t),isBoss=S.mode==='one'&&S.hunter===me.name;
+    if(canVote||isBoss)h+=`<h2>${isBoss?'你是這回合的老闆!':'全隊投票'}</h2><p>${isBoss?'選一個地點抓人(可修改)':'選一個你覺得有人躲的地點(可修改)'}</p>`+sp.map(s=>`<button data-v="${s}" class="${voted===s?'on':''}">${S.icons[s]} ${esc(S.spotNames[s])}</button>`).join('');
+    else h+=`<div class="big">😰</div><h2>${S.mode==='boss'?'等待真老闆出馬':'老闆正在決定要抓哪裡'}</h2>${hide&&mine!==null?`<p>你躲在:${esc(S.spotNames[mine])}</p>`:''}`;
+  }else if(S.phase==='walk')h+='<div class="big">👔</div><h2>老闆出巡中…</h2><p>看投影幕!</p>';
+  else if(S.phase==='shown'){
+    if(hide)h+=(S.caught||[]).includes(me.name)?'<div class="big">😱</div><h2>你被抓到了!</h2>':'<div class="big">😎</div><h2>你存活了!</h2>';
+    else h+='<div class="big">🎬</div><h2>本回合結束</h2>';
+  }else h+='<div class="big">🧧</div><h2>請稍候,遊戲即將開始</h2>';
+  a.innerHTML=h;
+}
+$('app').addEventListener('click',e=>{
+  const b=e.target.closest('button'),c=e.target.closest('#chg');
+  if(c){e.preventDefault();me=null;localStorage.removeItem(MK);wkey='';render();return}
+  if(!b||!S)return;
+  if(b.dataset.n)return choose(b.dataset.n,+b.dataset.t);
+  if(b.dataset.s!==undefined){const s=+b.dataset.s,p=`party/picks/${S.seq}/${K(me.name)}`;mine===s?db.remove(p):db.set(p,s)}
+  if(b.dataset.v!==undefined){const s=+b.dataset.v,p=`party/votes/${S.hseq}/${K(me.name)}`;voted===s?db.remove(p):db.set(p,s)}
+});
+</script></body></html>
