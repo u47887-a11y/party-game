@@ -12,20 +12,35 @@ button.on{background:#ffb400;color:#3b0a0f;font-weight:bold}button:disabled{opac
 .agogo{display:inline-block;width:1.05em;height:1.05em;vertical-align:-.17em;flex:none;border-radius:50%;background-image:var(--agogo);background-size:300% 400%}
 small{display:block;font-size:13px;font-weight:normal}
 .selection{min-height:1.6em;margin:8px 0;color:#ffe3a1;font-size:15px}
-#reaction-panel{margin:10px 0 14px;border:1px solid #bd8748;border-radius:14px;padding:8px 12px;background:#541019}
-.reaction-faces{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
-.reaction-faces button{padding:3px;min-height:44px;text-align:center;border-width:1px;font-size:12px;line-height:1.2}
-.reaction-faces .agogo{display:block;font-size:24px;margin:0 auto 3px}
-#reaction-panel h2{font-size:16px;margin:0;color:#ffd36b}
+#reaction-panel{margin:20px 0 14px;border:1px solid #bd8748;border-radius:14px;padding:8px 12px;background:#541019}
+.reaction-faces{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.reaction-faces button{display:grid;place-items:center;margin:0;padding:6px;border-width:1px;aspect-ratio:1.2;max-height:112px}
+.reaction-faces .agogo{display:block;font-size:clamp(48px,18vw,86px)}
 #reaction-status{font-size:14px;min-height:1.4em;margin:0;color:#ffe3a1}
+#spot-confirm{width:min(420px,calc(100% - 28px));max-height:calc(100% - 32px);overflow:auto;border:2px solid #ffd36b;border-radius:16px;padding:14px;color:#fff6e0;background:#60131b}
+#spot-confirm::backdrop{background:#180408c9}
+#spot-confirm-art{width:100%;aspect-ratio:3/2;object-fit:contain;border-radius:10px}
+#spot-confirm h2{margin:0 0 10px}
+.spot-confirm-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.spot-confirm-actions button{text-align:center;margin:0;padding:10px 4px}
+#spot-confirm-yes{background:#ffd36b;color:#3b0a0f;font-weight:bold}
+#spot-confirm-status{font-size:14px;color:#ffe3a1;margin:6px 0 10px}
 </style></head><body>
 <h1>AGOGO偷懶大作戰</h1>
-<section id="reaction-panel" aria-labelledby="reaction-title" hidden>
-  <h2 id="reaction-title">發送 AGOGO 貼圖</h2>
+<div id="app">連線中…</div><div class="toast" id="toast" role="status"></div>
+<section id="reaction-panel" aria-label="發送 AGOGO 貼圖" hidden>
   <div class="reaction-faces" id="reaction-faces"></div>
   <p id="reaction-status" role="status"></p>
 </section>
-<div id="app">連線中…</div><div class="toast" id="toast" role="status"></div>
+<dialog id="spot-confirm" aria-labelledby="spot-confirm-title">
+  <h2 id="spot-confirm-title"></h2>
+  <img id="spot-confirm-art" alt="" hidden>
+  <p id="spot-confirm-status"></p>
+  <div class="spot-confirm-actions">
+    <button id="spot-confirm-no" type="button" autofocus>再想想</button>
+    <button id="spot-confirm-yes" type="button">確認</button>
+  </div>
+</dialog>
 <script>const FIREBASE_CFG={
   apiKey:"AIzaSyDp4_4dib1ZHSR25mX23fsCEGqEGQpVPTk",
   authDomain:"realtime-database-b743f.firebaseapp.com",
@@ -35,23 +50,10 @@ small{display:block;font-size:13px;font-weight:normal}
 };
 const K=n=>String(n).replace(/[.$#\[\]\/]/g,'_');
 window.DBP=(async()=>{
-  const mockOnly=/[?&]mock/.test(location.search);
-  if(FIREBASE_CFG.databaseURL&&!mockOnly){
-    const A=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
-    const D=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js');
-    const db=D.getDatabase(A.initializeApp(FIREBASE_CFG));
-    return {mock:false,set:(p,v)=>D.set(D.ref(db,p),v),remove:p=>D.remove(D.ref(db,p)),watch:(p,cb,onError)=>D.onValue(D.ref(db,p),s=>cb(s.val()),onError)};
-  }
-  const key='mockdb',ws=[];
-  const get=()=>{try{return JSON.parse(localStorage.getItem(key))||{}}catch(e){return{}}};
-  const ks=p=>p.split('/').filter(Boolean);
-  const read=(o,p)=>ks(p).reduce((a,k)=>a==null?undefined:a[k],o);
-  const fire=()=>{const o=get();ws.forEach(w=>{const v=read(o,w.p),j=JSON.stringify(v??null);if(j!==w.j){w.j=j;w.cb(v??null)}})};
-  addEventListener('storage',e=>{if(e.key===key)fire()});
-  const set=(p,v)=>{const o=get(),a=ks(p);let x=o;a.slice(0,-1).forEach(k=>x=x[k]??={});
-    if(v===null||v===undefined)delete x[a.at(-1)];else x[a.at(-1)]=JSON.parse(JSON.stringify(v));
-    localStorage.setItem(key,JSON.stringify(o));fire();return Promise.resolve()};
-  return {mock:true,set,remove:p=>set(p,null),watch(p,cb){const w={p,cb,j:undefined};ws.push(w);setTimeout(()=>{if(ws.includes(w)){const v=read(get(),p);w.j=JSON.stringify(v??null);cb(v??null)}});return()=>{const i=ws.indexOf(w);if(i>=0)ws.splice(i,1)}}};
+  const A=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
+  const D=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js');
+  const db=D.getDatabase(A.initializeApp(FIREBASE_CFG));
+  return {set:(p,v)=>D.set(D.ref(db,p),v),remove:p=>D.remove(D.ref(db,p)),watch:(p,cb,onError)=>D.onValue(D.ref(db,p),s=>cb(s.val()),onError)};
 })();
 </script>
 <script>
@@ -65,10 +67,24 @@ try{me=JSON.parse(localStorage.getItem(MK))}catch(e){}
 function ping(){
   if(me&&db)void db.set('party/online/'+K(me.name),Date.now()).catch(()=>{});
 }
+const readSpot=value=>typeof value==='number'?value:value?.spot===-1?null:value?.spot??null;
+const choicesOpen=()=>!S?.waitingToStart&&(!S?.deadline||Date.now()<S.deadline);
+function updateChoiceClock(){
+  updateSpotConfirm();
+  const clock=$('choiceClock');
+  if(!clock)return;
+  const left=S?.deadline?Math.max(0,Math.ceil((S.deadline-Date.now())/1000)):null;
+  const label=S?.waitingToStart?'準備中，等待主持人開始':left===null?'':left>0?`剩餘 ${left} 秒`:'時間到，等待主持人繼續';
+  if(clock.textContent===label)return;
+  clock.textContent=label;
+  $('app').querySelectorAll('[data-s], [data-v]').forEach(button=>{
+    button.disabled=!choicesOpen()||button.dataset.full==='true';
+  });
+}
 function rewatch(){
   if(!S||!me)return;const k=me.name+S.seq+S.hseq;if(k===wkey)return;wkey=k;unsub.forEach(f=>f());unsub=[];mine=voted=null;
-  unsub.push(db.watch(`party/picks/${S.seq}/${K(me.name)}`,v=>{mine=v;render()}));
-  unsub.push(db.watch(`party/votes/${S.hseq}/${K(me.name)}`,v=>{voted=v;render()}));
+  unsub.push(db.watch(`party/picks/${S.seq}/${K(me.name)}`,v=>{mine=readSpot(v);render()}));
+  unsub.push(db.watch(`party/votes/${S.hseq}/${K(me.name)}`,v=>{voted=readSpot(v);render()}));
   unsub.push(db.watch(`party/rej/${S.seq}/${K(me.name)}`,v=>{if(v!==null){toast('這裡人太多了,擠不下了!');db.remove(`party/rej/${S.seq}/${K(me.name)}`)}}));
 }
 function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';navigator.vibrate?.(200);setTimeout(()=>t.style.display='none',1800)}
@@ -93,10 +109,58 @@ function spotChoices(mode, team, isBoss=false){
   const buttons = (S.spots||[]).map(i=>{
     const count = S.counts?.[team]?.[i] || 0;
     const full = mode==='s' && count>=cap && selected!==i;
-    return `<button data-${mode}="${i}" class="${selected===i?'on':''}" aria-pressed="${selected===i}" ${full?'disabled':''}>${esc(S.spotNames[i])}${mode==='s'?`<small>${count} / ${cap} 人${full?'，額滿':''}</small>`:''}</button>`;
+    return `<button data-${mode}="${i}" class="${selected===i?'on':''}" aria-pressed="${selected===i}" data-full="${full}" ${full||!choicesOpen()?'disabled':''}>${esc(S.spotNames[i])}${mode==='s'?`<small>${count} / ${cap} 人${full?'，額滿':''}</small>`:''}</button>`;
   }).join('');
-  return `<p class="selection" role="status">${status}</p>${buttons}`;
+  return `<p class="selection" id="choiceClock"></p><p class="selection" role="status">${status}</p>${buttons}`;
 }
+const hidingArt=['hotpot','yoga','kitchen','bed','gaming'];
+const spotDialog=$('spot-confirm');
+const spotArt=$('spot-confirm-art');
+const spotConfirmButton=$('spot-confirm-yes');
+let pendingSpot=null;
+function dismissSpotConfirm(){
+  const spot=pendingSpot?.spot;
+  pendingSpot=null;
+  spotDialog.close();
+  if(spot!==undefined)$('app').querySelector(`[data-s="${spot}"]`)?.focus({preventScroll:true});
+}
+function updateSpotConfirm(){
+  if(!pendingSpot)return;
+  const {spot,seq,name}=pendingSpot;
+  if(S?.phase!=='pick'||S.seq!==seq||me?.name!==name||!S.hideTeams?.includes(me.team)||!S.spots?.includes(spot)){
+    dismissSpotConfirm();
+    return;
+  }
+  const full=mine!==spot&&(S.counts?.[me.team]?.[spot]||0)>=S.cap[me.team];
+  const left=S.deadline?Math.max(0,Math.ceil((S.deadline-Date.now())/1000)):null;
+  spotConfirmButton.disabled=!choicesOpen()||full;
+  const label=!choicesOpen()?'選位已停止，等待主持人繼續':full?'這個地點已額滿':left===null?'':`剩餘 ${left} 秒`;
+  const status=$('spot-confirm-status');
+  if(status.textContent!==label)status.textContent=label;
+}
+function previewSpot(spot){
+  if(S?.phase!=='pick'||!choicesOpen()||!me||!S.hideTeams?.includes(me.team)||!S.spots?.includes(spot))return;
+  pendingSpot={spot,seq:S.seq,name:me.name};
+  $('spot-confirm-title').textContent=S.spotNames[spot];
+  const art=hidingArt[spot];
+  spotArt.hidden=!art;
+  if(art)spotArt.src=`assets/agogo-hiding-${art}.webp`;
+  updateSpotConfirm();
+  spotDialog.showModal();
+}
+spotArt.addEventListener('error',()=>{spotArt.hidden=true});
+spotArt.addEventListener('load',()=>{spotArt.hidden=false});
+$('spot-confirm-no').onclick=dismissSpotConfirm;
+spotDialog.addEventListener('cancel',e=>{e.preventDefault();dismissSpotConfirm()});
+spotConfirmButton.onclick=()=>{
+  updateSpotConfirm();
+  if(!pendingSpot||spotConfirmButton.disabled)return;
+  const {spot,seq,name}=pendingSpot;
+  const deadline=S.deadline;
+  dismissSpotConfirm();
+  if(spot===mine)return;
+  db.set(`party/picks/${seq}/${K(name)}`,deadline?{spot,deadline}:spot).catch(()=>toast('選位未送出，請再試一次'));
+};
 const reactionPanel = $('reaction-panel');
 const reactionFaces = $('reaction-faces');
 const reactionStatus = $('reaction-status');
@@ -110,7 +174,7 @@ function renderReactionPanel(){
   reactionPanel.hidden = !session;
   reactionStatus.textContent = '';
   reactionFaces.innerHTML = session ? S.reactionFaces.map(([id,label])=>
-    `<button type="button" data-face="${Number(id)}"><span class="agogo" style="background-position:${id%3*50}% ${Math.floor(id/3)*100/3}%" aria-hidden="true"></span>${esc(label)}</button>`
+    `<button type="button" data-face="${Number(id)}" aria-label="${esc(label)}"><span class="agogo" style="background-position:${id%3*50}% ${Math.floor(id/3)*100/3}%" aria-hidden="true"></span></button>`
   ).join('') : '';
 }
 async function sendSticker(face){
@@ -137,6 +201,7 @@ reactionFaces.addEventListener('click',e=>{
   if(button)void sendSticker(Number(button.dataset.face));
 });
 function render(){
+  updateSpotConfirm();
   renderReactionPanel();
   const a=$('app');
   if(!S){a.innerHTML='<p>等待主持人開啟遊戲…</p>';return}
@@ -146,11 +211,11 @@ function render(){
   let h=`<div class="me"><span>${esc(me.name)}(${esc(names[me.team])})</span><a href="#" id="chg">不是我?換人</a></div>`;
   const hide=(S.hideTeams||[]).includes(me.team),t=me.team;
   if(S.phase==='pick'&&hide){
-    h+=`<h2>第 ${S.step} 回合：${esc(S.title)}</h2><p>請選擇躲藏地點，鎖定前可以改選。</p>`+spotChoices('s',t);
+    h+=`<h2>第 ${S.step} 回合：${esc(S.title)}</h2><p>點選躲藏地點，確認後才會送出。</p>`+spotChoices('s',t);
   }else if(S.phase==='pick')h+=`<h2>${esc(names[(S.hideTeams||[0])[0]])}正在躲藏</h2><p>請別偷看對方的手機!</p>`;
   else if(S.phase==='hunt'){
     const canVote=(S.mode==='vote'&&S.huntTeam===t),isBoss=S.mode==='one'&&S.hunter===me.name;
-    if(canVote||isBoss)h+=`<h2>${isBoss?'你是這回合的老闆':'全隊投票'}</h2><p>請選擇要搜查的地點，鎖定前可以改選。</p>`+spotChoices('v',t,isBoss);
+    if(canVote||isBoss)h+=`<h2>${isBoss?'你是這回合的老闆':'全隊投票'}</h2><p>請選擇要搜查的地點，倒數結束前可以改選。</p>`+spotChoices('v',t,isBoss);
     else h+=`<h2>${S.mode==='boss'?'等待真老闆出馬':'老闆正在決定要抓哪裡'}</h2>${hide&&mine!==null?`<p>你躲在:${esc(S.spotNames[mine])}</p>`:''}`;
   }else if(S.phase==='walk')h+='<h2>老闆出巡中…</h2><p>看投影幕!</p>';
   else if(S.phase==='shown'){
@@ -161,6 +226,7 @@ function render(){
   const focused = document.activeElement;
   const choice = focused?.dataset.s!==undefined?'s':focused?.dataset.v!==undefined?'v':null;
   a.innerHTML=h;
+  updateChoiceClock();
   if (choice) a.querySelector(`[data-${choice}="${focused.dataset[choice]}"]`)?.focus({preventScroll:true});
 }
 $('app').addEventListener('click',e=>{
@@ -175,8 +241,18 @@ $('app').addEventListener('click',e=>{
   }
   if(!b||b.disabled||!S)return;
   if(b.dataset.n)return choose(b.dataset.n,+b.dataset.t);
-  if(b.dataset.s!==undefined){const s=+b.dataset.s,p=`party/picks/${S.seq}/${K(me.name)}`;(mine===s?db.remove(p):db.set(p,s)).catch(()=>toast("選位未送出，請再試一次"))}
-  if(b.dataset.v!==undefined){const s=+b.dataset.v,p=`party/votes/${S.hseq}/${K(me.name)}`;(voted===s?db.remove(p):db.set(p,s)).catch(()=>toast("投票未送出，請再試一次"))}
+  if(!choicesOpen()){updateChoiceClock();return}
+  if(b.dataset.s!==undefined){
+    previewSpot(Number(b.dataset.s));
+    return;
+  }
+  if(b.dataset.v===undefined)return;
+  const spot=Number(b.dataset.v);
+  const path=`party/votes/${S.hseq}/${K(me.name)}`;
+  const request=S.deadline?db.set(path,{spot:spot===voted?-1:spot,deadline:S.deadline})
+    :spot===voted?db.remove(path):db.set(path,spot);
+  request.catch(()=>toast('投票未送出，請再試一次'));
+
 });
 
 DBP.then(d=>{
@@ -185,6 +261,7 @@ DBP.then(d=>{
     $('app').textContent='連不上主持人，請重新開啟手機連結。';
   });
   setInterval(ping,20000);
+  setInterval(updateChoiceClock,250);
   ping();
 }).catch(()=>{
   $('app').textContent='連線失敗，請重新開啟手機連結。';
