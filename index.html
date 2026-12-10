@@ -8,39 +8,24 @@ button{width:100%;font:inherit;font-size:19px;padding:14px;margin:6px 0;border-r
 button.on{background:#ffb400;color:#3b0a0f;font-weight:bold}button:disabled{opacity:.4}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grid button{text-align:center;padding:10px 6px;font-size:16px}
 .me{display:flex;justify-content:space-between;align-items:center;font-size:15px;color:#ffe3a1}.me a{color:#ffd36b}
-.big{font-size:80px;text-align:center;margin:20px 0}.toast{position:fixed;left:14px;right:14px;top:30%;background:#fff6e0;color:#b00;border:5px solid #e10600;border-radius:16px;padding:18px;font-size:22px;font-weight:bold;text-align:center;display:none}
+.toast{position:fixed;left:14px;right:14px;top:30%;background:#fff6e0;color:#b00;border:5px solid #e10600;border-radius:16px;padding:18px;font-size:22px;font-weight:bold;text-align:center;display:none}
 .agogo{display:inline-block;width:1.05em;height:1.05em;vertical-align:-.17em;flex:none;border-radius:50%;background-image:var(--agogo);background-size:300% 400%}
 small{display:block;font-size:13px;font-weight:normal}
-.phone-map{position:relative;aspect-ratio:1500/845;max-width:650px;margin:12px auto 8px;border-radius:12px;outline:2px solid #ffd36b;background:center / 100% 100%}
-.phone-map button{position:absolute;transform:translate(-50%,-50%);width:auto;min-width:44px;min-height:44px;margin:0;padding:2px 3px;border:2px solid #ffd36b;border-radius:7px;text-align:center;font-size:clamp(10px,2.5vw,15px);line-height:1.15;white-space:nowrap}
-.phone-map .agogo{display:block;margin:0 auto 2px;width:1.45em;height:1.45em}
-.phone-map button:disabled{opacity:1;background:#3f3436;color:#eee;border-color:#aea5a0}
-.spot-options summary{padding:10px 4px;cursor:pointer}
-.spot-options button{font-size:16px}
-.status-art{display:block;width:min(100%,320px);margin:16px auto;border:2px solid #ffd36b;border-radius:14px}
 .selection{min-height:1.6em;margin:8px 0;color:#ffe3a1;font-size:15px}
-@media(max-width:399px){.phone-map button:is([data-s="4"],[data-v="4"]){top:47%!important}.phone-map button:is([data-s="3"],[data-v="3"],[data-s="2"],[data-v="2"]){top:22%!important}}
-#reaction-panel{margin-top:18px;border:1px solid #bd8748;border-radius:14px;padding:8px 12px;background:#541019}
-#reaction-panel summary{cursor:pointer;padding:8px 0;font-weight:bold;color:#ffd36b}
+#reaction-panel{margin:10px 0 14px;border:1px solid #bd8748;border-radius:14px;padding:8px 12px;background:#541019}
 .reaction-faces{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
-.reaction-faces button{padding:3px;min-height:44px;text-align:center;border-width:1px}
-.reaction-faces .agogo{font-size:24px}
-#reaction-form{display:flex;gap:8px;align-items:stretch}
-#reaction-text{flex:1;min-width:0;font:inherit;border:1px solid #ffd36b;border-radius:10px;padding:8px;margin:6px 0}
-#reaction-form button{width:auto;white-space:nowrap;text-align:center;padding:8px;font-size:16px;border-width:1px}
+.reaction-faces button{padding:3px;min-height:44px;text-align:center;border-width:1px;font-size:12px;line-height:1.2}
+.reaction-faces .agogo{display:block;font-size:24px;margin:0 auto 3px}
+#reaction-panel h2{font-size:16px;margin:0;color:#ffd36b}
 #reaction-status{font-size:14px;min-height:1.4em;margin:0;color:#ffe3a1}
 </style></head><body>
-<h1><span class="agogo" style="background-position:100% 0%" aria-hidden="true"></span> AGOGO偷懶大作戰</h1><div id="app">連線中…</div><div class="toast" id="toast" role="status"></div>
-<details id="reaction-panel" hidden>
-  <summary>發送 AGOGO 貼圖或彈幕</summary>
+<h1>AGOGO偷懶大作戰</h1>
+<section id="reaction-panel" aria-labelledby="reaction-title" hidden>
+  <h2 id="reaction-title">發送 AGOGO 貼圖</h2>
   <div class="reaction-faces" id="reaction-faces"></div>
-  <form id="reaction-form">
-    <input id="reaction-text" type="text" maxlength="48" placeholder="文字彈幕，最多 24 字" aria-label="文字彈幕，最多 24 字" autocomplete="off" enterkeyhint="send">
-    <button type="submit">送出</button>
-  </form>
   <p id="reaction-status" role="status"></p>
-</details>
-<script src="office-map.js"></script>
+</section>
+<div id="app">連線中…</div><div class="toast" id="toast" role="status"></div>
 <script>const FIREBASE_CFG={
   apiKey:"AIzaSyDp4_4dib1ZHSR25mX23fsCEGqEGQpVPTk",
   authDomain:"realtime-database-b743f.firebaseapp.com",
@@ -55,7 +40,7 @@ window.DBP=(async()=>{
     const A=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
     const D=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js');
     const db=D.getDatabase(A.initializeApp(FIREBASE_CFG));
-    return {mock:false,set:(p,v)=>D.set(D.ref(db,p),v),remove:p=>D.remove(D.ref(db,p)),watch:(p,cb)=>D.onValue(D.ref(db,p),s=>cb(s.val()))};
+    return {mock:false,set:(p,v)=>D.set(D.ref(db,p),v),remove:p=>D.remove(D.ref(db,p)),watch:(p,cb,onError)=>D.onValue(D.ref(db,p),s=>cb(s.val()),onError)};
   }
   const key='mockdb',ws=[];
   const get=()=>{try{return JSON.parse(localStorage.getItem(key))||{}}catch(e){return{}}};
@@ -77,8 +62,9 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const MK='party_me'+(new URLSearchParams(location.search).get('id')||'');
 let db,S=null,me=null,mine=null,voted=null,unsub=[],wkey='';
 try{me=JSON.parse(localStorage.getItem(MK))}catch(e){}
-DBP.then(d=>{db=d;d.watch('party/state',s=>{S=s;rewatch();render()});setInterval(ping,20000);ping()}).catch(e=>$('app').textContent='連線失敗:'+e.message);
-const ping=()=>me&&db&&db.set('party/online/'+K(me.name),Date.now());
+function ping(){
+  if(me&&db)void db.set('party/online/'+K(me.name),Date.now()).catch(()=>{});
+}
 function rewatch(){
   if(!S||!me)return;const k=me.name+S.seq+S.hseq;if(k===wkey)return;wkey=k;unsub.forEach(f=>f());unsub=[];mine=voted=null;
   unsub.push(db.watch(`party/picks/${S.seq}/${K(me.name)}`,v=>{mine=v;render()}));
@@ -86,82 +72,69 @@ function rewatch(){
   unsub.push(db.watch(`party/rej/${S.seq}/${K(me.name)}`,v=>{if(v!==null){toast('這裡人太多了,擠不下了!');db.remove(`party/rej/${S.seq}/${K(me.name)}`)}}));
 }
 function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';navigator.vibrate?.(200);setTimeout(()=>t.style.display='none',1800)}
-function choose(name,team){me={name,team};localStorage.setItem(MK,JSON.stringify(me));wkey='';ping();rewatch();render()}
+function clearIdentityWatches(){
+  unsub.forEach(stop=>stop());
+  unsub=[];
+  wkey='';
+  mine=voted=null;
+}
+function choose(name,team){
+  me={name,team};
+  try{localStorage.setItem(MK,JSON.stringify(me))}catch{}
+  clearIdentityWatches();
+  render();
+  rewatch();
+  ping();
+}
 function spotChoices(mode, team, isBoss=false){
   const selected = mode==='s'?mine:voted;
   const cap = S.cap?.[team] || 0;
-  const available = OfficeMap.order.filter(i=>(S.spots||[]).includes(i));
-  const buttons = available.map(i=>{
+  const status = selected===null?'尚未選擇':`${mode==='s'||isBoss?'已選擇':'已投票'}：${esc(S.spotNames[selected])}`;
+  const buttons = (S.spots||[]).map(i=>{
     const count = S.counts?.[team]?.[i] || 0;
     const full = mode==='s' && count>=cap && selected!==i;
-    const label = esc(S.spotNames[i]);
-    const [, , room, face] = OfficeMap.spots[i];
-    const icon = agogo(face);
-    const details = mode==='s'?`${count} / ${cap} 人${full?'，額滿':''}`:'';
-    const attrs = `data-${mode}="${i}" class="${selected===i?'on':''}" aria-pressed="${selected===i}" ${full?'disabled':''}`;
-    return {
-      map: `<button ${attrs} style="${OfficeMap.position(i)}" aria-label="${label}${details?'，'+details:''}">${icon}${esc(room)}</button>`,
-      list: `<button ${attrs}>${icon} ${label}${details?`<small>${details}</small>`:''}</button>`
-    };
-  });
-  const status = selected===null?'尚未選擇':`${mode==='s'||isBoss?'已選擇':'已投票'}：${esc(S.spotNames[selected])}`;
-  return `<div class="phone-map" role="group" aria-label="公司平面圖" style="background-image:url('${OfficeMap.floor}')">${buttons.map(b=>b.map).join('')}</div>
-    <p class="selection" role="status">${status}</p>
-    <details class="spot-options"><summary>查看完整選項${mode==='s'?'與剩餘名額':''}</summary>${buttons.map(b=>b.list).join('')}</details>`;
+    return `<button data-${mode}="${i}" class="${selected===i?'on':''}" aria-pressed="${selected===i}" ${full?'disabled':''}>${esc(S.spotNames[i])}${mode==='s'?`<small>${count} / ${cap} 人${full?'，額滿':''}</small>`:''}</button>`;
+  }).join('');
+  return `<p class="selection" role="status">${status}</p>${buttons}`;
 }
-const statusArt = src => `<img class="status-art" src="${src}" alt="">`;
 const reactionPanel = $('reaction-panel');
-const reactionInput = $('reaction-text');
+const reactionFaces = $('reaction-faces');
 const reactionStatus = $('reaction-status');
 let nextReactionAt = 0;
-const canReact = () => Boolean(db && S?.reactionSession && me && S.roster?.[me.team]?.includes(me.name));
+let visibleReactionSession = '';
+const canReact = () => Boolean(db && S?.reactionSession && Array.isArray(S.reactionFaces) && me && S.roster?.[me.team]?.includes(me.name));
 function renderReactionPanel(){
-  const enabled = canReact();
-  if(enabled===!reactionPanel.hidden)return;
-  reactionPanel.hidden = !enabled;
-  if(!enabled){
-    reactionPanel.open = false;
-    reactionInput.value = '';
-    reactionStatus.textContent = '';
-  }
+  const session = canReact() ? S.reactionSession : '';
+  if(session===visibleReactionSession)return;
+  visibleReactionSession = session;
+  reactionPanel.hidden = !session;
+  reactionStatus.textContent = '';
+  reactionFaces.innerHTML = session ? S.reactionFaces.map(([id,label])=>
+    `<button type="button" data-face="${Number(id)}"><span class="agogo" style="background-position:${id%3*50}% ${Math.floor(id/3)*100/3}%" aria-hidden="true"></span>${esc(label)}</button>`
+  ).join('') : '';
 }
-$('reaction-faces').innerHTML = PartyReactions.faces.map(([id,label])=>
-  `<button type="button" data-face="${id}" aria-label="${label}">${agogo(id)}</button>`
-).join('');
-async function sendReaction(item){
-  if(!canReact())return false;
+async function sendSticker(face){
+  if(!canReact() || !S.reactionFaces.some(([id])=>id===face))return;
   const now = Date.now();
   if(now<nextReactionAt){
     reactionStatus.textContent = `請等 ${Math.ceil((nextReactionAt-now)/1000)} 秒再送出。`;
-    return false;
+    return;
   }
   const session = S.reactionSession;
-  const until = now+PartyReactions.cooldown;
+  const until = now+3000;
   nextReactionAt = until;
   try{
     const id = now.toString(36)+'-'+Math.random().toString(36).slice(2);
-    await db.set('party/reactions/'+K(me.name),{...item,session,id});
-    if(S?.reactionSession===session)reactionStatus.textContent = '已送出';
-    return true;
+    await db.set('party/reactions/'+K(me.name),{kind:'sticker',face,session,id});
+    if(visibleReactionSession===session)reactionStatus.textContent = '貼圖已送出';
   }catch{
     if(nextReactionAt===until)nextReactionAt = 0;
-    if(S?.reactionSession===session)reactionStatus.textContent = '送出失敗，請再試一次。';
-    return false;
+    if(visibleReactionSession===session)reactionStatus.textContent = '送出失敗，請再試一次。';
   }
 }
-$('reaction-faces').addEventListener('click',e=>{
+reactionFaces.addEventListener('click',e=>{
   const button = e.target.closest('button[data-face]');
-  if(button)void sendReaction({kind:'sticker',face:Number(button.dataset.face)});
-});
-$('reaction-form').addEventListener('submit',async e=>{
-  e.preventDefault();
-  const draft = reactionInput.value;
-  const text = PartyReactions.normalize(draft);
-  if(!text || [...text].length>PartyReactions.maxLength){
-    reactionStatus.textContent = '請輸入 1～24 字。';
-    return;
-  }
-  if(await sendReaction({kind:'text',text}) && reactionInput.value===draft)reactionInput.value = '';
+  if(button)void sendSticker(Number(button.dataset.face));
 });
 function render(){
   renderReactionPanel();
@@ -173,34 +146,47 @@ function render(){
   let h=`<div class="me"><span>${esc(me.name)}(${esc(names[me.team])})</span><a href="#" id="chg">不是我?換人</a></div>`;
   const hide=(S.hideTeams||[]).includes(me.team),t=me.team;
   if(S.phase==='pick'&&hide){
-    h+=`<h2>第 ${S.step} 回合：${esc(S.title)}</h2><p>點地圖選擇躲藏地點，鎖定前可以改選。</p>`+spotChoices('s',t);
-  }else if(S.phase==='pick')h+=`${statusArt(OfficeMap.illustrations.hide)}<h2>${esc(names[(S.hideTeams||[0])[0]])}正在躲藏</h2><p>請別偷看對方的手機!</p>`;
+    h+=`<h2>第 ${S.step} 回合：${esc(S.title)}</h2><p>請選擇躲藏地點，鎖定前可以改選。</p>`+spotChoices('s',t);
+  }else if(S.phase==='pick')h+=`<h2>${esc(names[(S.hideTeams||[0])[0]])}正在躲藏</h2><p>請別偷看對方的手機!</p>`;
   else if(S.phase==='hunt'){
     const canVote=(S.mode==='vote'&&S.huntTeam===t),isBoss=S.mode==='one'&&S.hunter===me.name;
-    if(canVote||isBoss)h+=`<h2>${isBoss?'你是這回合的老闆':'全隊投票'}</h2><p>點地圖選擇要搜查的地點，鎖定前可以改選。</p>`+spotChoices('v',t,isBoss);
-    else h+=`${statusArt(OfficeMap.illustrations.hunt)}<h2>${S.mode==='boss'?'等待真老闆出馬':'老闆正在決定要抓哪裡'}</h2>${hide&&mine!==null?`<p>你躲在:${esc(S.spotNames[mine])}</p>`:''}`;
-  }else if(S.phase==='walk')h+=statusArt(OfficeMap.illustrations.patrol)+'<h2>老闆出巡中…</h2><p>看投影幕!</p>';
+    if(canVote||isBoss)h+=`<h2>${isBoss?'你是這回合的老闆':'全隊投票'}</h2><p>請選擇要搜查的地點，鎖定前可以改選。</p>`+spotChoices('v',t,isBoss);
+    else h+=`<h2>${S.mode==='boss'?'等待真老闆出馬':'老闆正在決定要抓哪裡'}</h2>${hide&&mine!==null?`<p>你躲在:${esc(S.spotNames[mine])}</p>`:''}`;
+  }else if(S.phase==='walk')h+='<h2>老闆出巡中…</h2><p>看投影幕!</p>';
   else if(S.phase==='shown'){
     const caughtAt = (S.caught||[]).indexOf(me.name);
-    const spot = S.caughtSpots?.[caughtAt] ?? mine;
-    if(hide)h+=caughtAt>=0?statusArt(OfficeMap.caughtIllustration(spot))+'<h2>你被抓到了!</h2>':'<div class="big"><span class="agogo" style="background-position:100% 66.6667%" aria-hidden="true"></span></div><h2>你存活了!</h2>';
-    else h+='<div class="big"><span class="agogo" style="background-position:50% 100%" aria-hidden="true"></span></div><h2>本回合結束</h2>';
-  }else h+='<div class="big"><span class="agogo" style="background-position:50% 0%" aria-hidden="true"></span></div><h2>請稍候,遊戲即將開始</h2>';
-  const details = a.querySelector('.spot-options');
+    if(hide)h+=caughtAt>=0?'<h2>你被抓到了!</h2>':'<h2>你存活了!</h2>';
+    else h+='<h2>本回合結束</h2>';
+  }else h+='<h2>請稍候,遊戲即將開始</h2>';
   const focused = document.activeElement;
   const choice = focused?.dataset.s!==undefined?'s':focused?.dataset.v!==undefined?'v':null;
-  const inList = details?.contains(focused);
-  const expanded = details?.open;
   a.innerHTML=h;
-  if (a.querySelector('.spot-options') && expanded) a.querySelector('.spot-options').open=true;
-  if (choice) a.querySelector(`${inList?'.spot-options':'.phone-map'} [data-${choice}="${focused.dataset[choice]}"]`)?.focus({preventScroll:true});
+  if (choice) a.querySelector(`[data-${choice}="${focused.dataset[choice]}"]`)?.focus({preventScroll:true});
 }
 $('app').addEventListener('click',e=>{
   const b=e.target.closest('button'),c=e.target.closest('#chg');
-  if(c){e.preventDefault();me=null;localStorage.removeItem(MK);wkey='';render();return}
+  if(c){
+    e.preventDefault();
+    me=null;
+    try{localStorage.removeItem(MK)}catch{}
+    clearIdentityWatches();
+    render();
+    return;
+  }
   if(!b||b.disabled||!S)return;
   if(b.dataset.n)return choose(b.dataset.n,+b.dataset.t);
   if(b.dataset.s!==undefined){const s=+b.dataset.s,p=`party/picks/${S.seq}/${K(me.name)}`;(mine===s?db.remove(p):db.set(p,s)).catch(()=>toast("選位未送出，請再試一次"))}
   if(b.dataset.v!==undefined){const s=+b.dataset.v,p=`party/votes/${S.hseq}/${K(me.name)}`;(voted===s?db.remove(p):db.set(p,s)).catch(()=>toast("投票未送出，請再試一次"))}
+});
+
+DBP.then(d=>{
+  db=d;
+  d.watch('party/state',s=>{S=s;rewatch();render()},()=>{
+    $('app').textContent='連不上主持人，請重新開啟手機連結。';
+  });
+  setInterval(ping,20000);
+  ping();
+}).catch(()=>{
+  $('app').textContent='連線失敗，請重新開啟手機連結。';
 });
 </script></body></html>
