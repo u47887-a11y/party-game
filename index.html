@@ -25,6 +25,10 @@ small{display:block;font-size:13px;font-weight:normal}
 .spot-confirm-actions button{text-align:center;margin:0;padding:10px 4px}
 #spot-confirm-yes{background:#ffd36b;color:#3b0a0f;font-weight:bold}
 #spot-confirm-status{font-size:14px;color:#ffe3a1;margin:6px 0 10px}
+.team-name{display:inline-block;border-radius:6px;padding:3px 8px;margin:0 0 4px}
+.team-0{background:#9f252c;color:#fff2e8}
+.team-1{background:#f2c65f;color:#482708}
+.me .team-name{margin:0 0 0 5px;font-size:12px}
 </style></head><body>
 <h1>AGOGO偷懶大作戰</h1>
 <div id="app">連線中…</div><div class="toast" id="toast" role="status"></div>
@@ -53,7 +57,7 @@ window.DBP=(async()=>{
   const A=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
   const D=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js');
   const db=D.getDatabase(A.initializeApp(FIREBASE_CFG));
-  return {set:(p,v)=>D.set(D.ref(db,p),v),remove:p=>D.remove(D.ref(db,p)),watch:(p,cb,onError)=>D.onValue(D.ref(db,p),s=>cb(s.val()),onError)};
+  return {transact:(p,fn)=>D.runTransaction(D.ref(db,p),fn,{applyLocally:false}),set:(p,v)=>D.set(D.ref(db,p),v),remove:p=>D.remove(D.ref(db,p)),watch:(p,cb,onError)=>D.onValue(D.ref(db,p),s=>cb(s.val()),onError)};
 })();
 </script>
 <script>
@@ -61,11 +65,48 @@ const $=id=>document.getElementById(id);
 const faceUrl = new URL('assets/agogo.png', document.baseURI).href;
 document.documentElement.style.setProperty('--agogo', `url("${faceUrl}")`);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const MK='party_me'+(new URLSearchParams(location.search).get('id')||'');
+const MK='party_name_session'+(new URLSearchParams(location.search).get('id')||'');
+const CLAIM_TTL=120000;
+let owner=Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(36)).join('-');
+let resume=null;
+try{
+  const saved=JSON.parse(sessionStorage.getItem(MK));
+  if(saved?.owner){owner=saved.owner;resume=saved.player;}
+}catch{}
 let db,S=null,me=null,mine=null,voted=null,unsub=[],wkey='';
-try{me=JSON.parse(localStorage.getItem(MK))}catch(e){}
-function ping(){
-  if(me&&db)void db.set('party/online/'+K(me.name),Date.now()).catch(()=>{});
+let claims={},clockOffset=0,connected=false,joining=false,renewing=false;
+const now=()=>Date.now()+clockOffset;
+const claimPath=name=>'party/nameClaims/'+K(name);
+const inRoster=player=>S?.roster?.[player.team]?.includes(player.name);
+const claimIsActive=claim=>Number(claim?.until)>now();
+function claimName(name){
+  return db.transact(claimPath(name),claim=>{
+    if(!claim||claim.owner===owner||!claimIsActive(claim))return {owner,until:now()+CLAIM_TTL};
+    // Commit the current value so a cold local cache still gets checked by the server.
+    return claim;
+  });
+}
+async function ping(){
+  if(!connected||!me||renewing)return;
+  renewing=true;
+  const player=me;
+  try{
+    const result=await db.transact(claimPath(player.name),claim=>
+      claim?.owner===owner?{owner,until:now()+CLAIM_TTL}:claim);
+    if(me!==player)return;
+    if(result.snapshot.val()?.owner!==owner){forgetPlayer();toast('名字已被其他手機使用，請重新選擇。');return}
+    void db.set('party/online/'+K(player.name),Date.now()).catch(()=>{});
+  }catch{}finally{renewing=false}
+}
+function forgetPlayer(){
+  me=null;
+  try{sessionStorage.removeItem(MK)}catch{}
+  clearIdentityWatches();
+  render();
+}
+function canUseName(){
+  const claim=me&&claims[K(me.name)];
+  return connected&&claim?.owner===owner&&claimIsActive(claim);
 }
 const readSpot=value=>typeof value==='number'?value:value?.spot===-1?null:value?.spot??null;
 const choicesOpen=()=>!S?.waitingToStart&&(!S?.deadline||Date.now()<S.deadline);
@@ -94,13 +135,27 @@ function clearIdentityWatches(){
   wkey='';
   mine=voted=null;
 }
-function choose(name,team){
-  me={name,team};
-  try{localStorage.setItem(MK,JSON.stringify(me))}catch{}
-  clearIdentityWatches();
+async function choose(name,team){
+  const player={name,team};
+  if(joining||me||!inRoster(player))return;
+  if(!connected){toast('連線準備中，請稍後再試。');return}
+  joining=true;
   render();
-  rewatch();
-  ping();
+  try{
+    const result=await claimName(name);
+    const claim=result.snapshot.val();
+    if(!result.committed||claim?.owner!==owner){toast('這個名字已被使用，請選自己的名字。');return}
+    if(!inRoster(player)){
+      await db.transact(claimPath(name),current=>current?.owner===owner?null:current);
+      return;
+    }
+    claims={...claims,[K(name)]:claim};
+    me=player;
+    try{sessionStorage.setItem(MK,JSON.stringify({owner,player}))}catch{}
+    rewatch();
+    void ping();
+  }catch{toast('選名未完成，請再試一次。')}
+  finally{joining=false;render()}
 }
 function spotChoices(mode, team, isBoss=false){
   const selected = mode==='s'?mine:voted;
@@ -154,7 +209,7 @@ $('spot-confirm-no').onclick=dismissSpotConfirm;
 spotDialog.addEventListener('cancel',e=>{e.preventDefault();dismissSpotConfirm()});
 spotConfirmButton.onclick=()=>{
   updateSpotConfirm();
-  if(!pendingSpot||spotConfirmButton.disabled)return;
+  if(!pendingSpot||spotConfirmButton.disabled||!canUseName())return;
   const {spot,seq,name}=pendingSpot;
   const deadline=S.deadline;
   dismissSpotConfirm();
@@ -166,7 +221,7 @@ const reactionFaces = $('reaction-faces');
 const reactionStatus = $('reaction-status');
 let nextReactionAt = 0;
 let visibleReactionSession = '';
-const canReact = () => Boolean(db && S?.reactionSession && Array.isArray(S.reactionFaces) && me && S.roster?.[me.team]?.includes(me.name));
+const canReact = () => Boolean(canUseName() && S?.reactionSession && Array.isArray(S.reactionFaces) && me && S.roster?.[me.team]?.includes(me.name));
 function renderReactionPanel(){
   const session = canReact() ? S.reactionSession : '';
   if(session===visibleReactionSession)return;
@@ -205,10 +260,17 @@ function render(){
   renderReactionPanel();
   const a=$('app');
   if(!S){a.innerHTML='<p>等待主持人開啟遊戲…</p>';return}
-  const names=S.names||['紅隊','白隊'],roster=S.roster||[];
+  const defaults=['A RED GO','A GOLD GO'];
+  const oldNames=['紅隊','白隊'];
+  const names=defaults.map((name,t)=>S.names?.[t]&&S.names[t]!==oldNames[t]?S.names[t]:name);
+  const roster=S.roster||[];
   if(!me||!(roster[me.team]||[]).includes(me.name)){
-    a.innerHTML='<h2>請點選你的名字</h2>'+[0,1].map(t=>`<h2>${esc(names[t])}</h2><div class="grid">${(roster[t]||[]).map(n=>`<button data-n="${esc(n)}" data-t="${t}">${esc(n)}</button>`).join('')}</div>`).join('');return}
-  let h=`<div class="me"><span>${esc(me.name)}(${esc(names[me.team])})</span><a href="#" id="chg">不是我?換人</a></div>`;
+    a.innerHTML='<h2>請點選你的名字</h2>'+[0,1].map(t=>`<h2><span class="team-name team-${t}">${esc(names[t])}</span></h2><div class="grid">${(roster[t]||[]).map(n=>{
+      const claim=claims[K(n)];
+      const taken=claimIsActive(claim)&&claim.owner!==owner;
+      return `<button data-n="${esc(n)}" data-t="${t}" ${joining||!connected||taken?'disabled':''}>${esc(n)}${taken?'<small>已被選用</small>':''}</button>`;
+    }).join('')}</div>`).join('');return}
+  let h=`<div class="me"><span>${esc(me.name)}<span class="team-name team-${me.team}">${esc(names[me.team])}</span></span><a href="#" id="chg">不是我?換人</a></div>`;
   const hide=(S.hideTeams||[]).includes(me.team),t=me.team;
   if(S.phase==='pick'&&hide){
     h+=`<h2>第 ${S.step} 回合：${esc(S.title)}</h2><p>點選躲藏地點，確認後才會送出。</p>`+spotChoices('s',t);
@@ -233,14 +295,18 @@ $('app').addEventListener('click',e=>{
   const b=e.target.closest('button'),c=e.target.closest('#chg');
   if(c){
     e.preventDefault();
-    me=null;
-    try{localStorage.removeItem(MK)}catch{}
-    clearIdentityWatches();
-    render();
+    if(!connected||joining||!me){toast('請等連線恢復後再換人。');return}
+    joining=true;
+    const name=me.name;
+    db.transact(claimPath(name),claim=>claim?.owner===owner?null:claim)
+      .then(forgetPlayer)
+      .catch(()=>toast('換人未完成，請再試一次。'))
+      .finally(()=>{joining=false;render()});
     return;
   }
   if(!b||b.disabled||!S)return;
   if(b.dataset.n)return choose(b.dataset.n,+b.dataset.t);
+  if(!canUseName()){toast('連線中斷，請稍後再試。');return}
   if(!choicesOpen()){updateChoiceClock();return}
   if(b.dataset.s!==undefined){
     previewSpot(Number(b.dataset.s));
@@ -257,10 +323,31 @@ $('app').addEventListener('click',e=>{
 
 DBP.then(d=>{
   db=d;
-  d.watch('party/state',s=>{S=s;rewatch();render()},()=>{
+  function restorePlayer(){
+    if(!connected||!S||!resume)return;
+    const player=resume;
+    resume=null;
+    void choose(player.name,player.team);
+  }
+  d.watch('.info/serverTimeOffset',offset=>{clockOffset=offset||0});
+  d.watch('.info/connected',value=>{
+    connected=value===true;
+    restorePlayer();
+    if(connected)void ping();
+    render();
+  });
+  d.watch('party/nameClaims',value=>{
+    claims=value||{};
+    if(me&&!joining&&claims[K(me.name)]?.owner!==owner){
+      forgetPlayer();
+      toast('請重新選擇你的名字。');
+    }else if(!me)render();
+  },()=>toast('名字清單連線失敗，請重新整理。'));
+  d.watch('party/state',s=>{S=s;restorePlayer();rewatch();render()},()=>{
     $('app').textContent='連不上主持人，請重新開啟手機連結。';
   });
-  setInterval(ping,20000);
+  setInterval(()=>{if(me)void ping();else if(S)render()},20000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void ping()});
   setInterval(updateChoiceClock,250);
   ping();
 }).catch(()=>{
